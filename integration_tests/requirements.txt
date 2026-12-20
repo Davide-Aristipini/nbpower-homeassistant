@@ -1,2 +1,4 @@
 # Python 3.14, Linux. Includes Home Assistant Core 2026.10.4.
 pytest-homeassistant-custom-component==0.13.375
+# Match Core's Bluetooth manifest; newer releases removed the test adapter hook.
+habluetooth==7.1.2

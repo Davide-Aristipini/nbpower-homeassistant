@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>NBPower · Charging budget lab</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.45 system-ui,sans-serif;color:#142e31;background:#f2f5f2;--green:#017766;--muted:#586d70;--border:#d9e3df}
+body{margin:0}main{max-width:1180px;margin:auto;padding:28px 34px}
+header,.row,.legend,.value,.presets{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row,.value{justify-content:space-between}
+header{padding-bottom:22px;border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.7px}
+.logo svg{width:34px}.tag{border:1px solid #b7d9d1;border-radius:20px;padding:5px 13px;color:var(--green);font-size:13px;font-weight:600;background:#e3f4ee}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.6px;line-height:1.2}
+h2{font-size:18px;font-weight:650;letter-spacing:-.35px}.heading{margin:26px 0 22px}
+p,.legend,footer,small{color:var(--muted);font-size:14px}p{margin-top:5px}
+button,select{font:inherit;font-size:14px;font-weight:550;color:inherit;cursor:pointer;background:white;border-radius:9px;padding:9px 14px;border:1px solid var(--border)}
+button:hover{border-color:var(--green)}button[aria-pressed=true]{background:#123a38;color:#fff;border-color:#123a38}
+.presets{gap:7px}.layout,.meters{display:grid;grid-template-columns:1.8fr 1fr;gap:18px}
+.card{background:white;border:1px solid var(--border);border-radius:20px;padding:24px;min-width:0}
+.chart{position:relative;margin:14px 0 0}.chart svg{width:100%;display:block;overflow:visible}
+text{font:13px system-ui;fill:#58726d}.legend{gap:18px;font-size:13px;margin:12px 0 4px}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--c);border-radius:3px;margin-right:6px}
+input[type=range]{cursor:pointer;width:100%;accent-color:var(--green);margin:10px 0 0}
+output{color:var(--green);font-variant-numeric:tabular-nums;font-weight:700}
+.result{background:#103937;color:white;border:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.result p,.result small{color:#c3dfd8}.result h2{color:#e2fff7}.result svg{width:30px}
+strong{font-variant-numeric:tabular-nums;font-weight:620}.number{font-size:clamp(48px,5vw,70px);letter-spacing:-3px;line-height:1.2;color:#85f3cb}
+.number small{font-size:26px;letter-spacing:0}.paused .number{color:#ffd590}
+.reason{border-top:1px solid #42706a;padding-top:16px;min-height:84px}
+.meters{grid-template-columns:repeat(4,1fr);margin:18px 0;gap:14px}.meters .card{padding:16px 21px;border-radius:15px}
+.meters strong{display:block;font-size:26px;letter-spacing:-.8px;margin-top:3px}
+.controls{display:flex;align-items:center;gap:26px;flex-wrap:wrap;padding:16px 20px;border-radius:14px}
+label{font-weight:550;font-size:14px}select{margin-left:6px;padding:6px 12px}
+footer{margin-top:16px;font-size:13px;line-height:1.7}
+@media(max-width:820px){main{padding:18px}.layout{grid-template-columns:1fr}.meters{grid-template-columns:1fr 1fr}.card{padding:18px}.controls{gap:12px}.meters strong{font-size:21px}.presets button{padding:8px 11px}.reason{min-height:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#08786a"/><path d="M21 5 9 20h8l-2 11 13-16h-9z" fill="#bdffe3"/></svg>NBPower</div>
+ <span class="tag">Offline simulation · Sample data</span>
+</header>
+<div class="row heading">
+ <div><h1>Charging budget lab</h1><p>Explore a day of solar generation and household demand.</p></div>
+ <div class="presets"><button data-hour="2">Night</button><button data-hour="12">Solar peak</button><button data-hour="19">Dinner</button></div>
+</div>
+<div class="layout">
+ <section class="card">
+  <div class="row"><h2>Power through the day</h2><output id="hour" for="clock"></output></div>
+  <div class="legend"><span style="--c:#078578">EV budget</span><span style="--c:#df9210">Solar</span><span style="--c:#6483be">Home</span></div>
+  <div class="chart"><svg viewBox="0 0 610 238" role="img" aria-label="Hourly power budget, solar generation and home demand in kilowatts" id="chart"></svg></div>
+  <input id="clock" type="range" min="0" max="23" value="12" aria-label="Hour of day">
+ </section>
+ <section class="card result" aria-live="polite">
+  <div class="row"><h2>Available for the EV</h2><svg viewBox="0 0 28 28" fill="none" stroke="#85f3cb" stroke-width="2" stroke-linecap="round"><path d="M10 3v6m8-6v6M6 9h16v3a8 8 0 0 1-16 0zM14 20v5"/></svg></div>
+  <div><div class="number"><strong id="budget"></strong> <small>kW</small></div><p><strong id="amps"></strong> A · Single-phase target</p></div>
+  <div class="reason"><strong id="reason"></strong><p id="detail"></p></div>
+ </section>
+</div>
+<div class="meters">
+ <div class="card"><small>Home load</small><strong id="house"></strong></div>
+ <div class="card"><small>Solar production</small><strong id="pv"></strong></div>
+ <div class="card"><small id="direction">Grid import</small><strong id="grid"></strong></div>
+ <div class="card"><small>Battery discharge</small><strong id="battery"></strong></div>
+</div>
+<section class="card controls">
+ <h2>Scenario limits</h2>
+ <label>Grid <select id="limit"><option value="3000">3 kW</option><option value="4500">4.5 kW</option><option value="6000" selected>6 kW</option></select></label>
+ <label>Battery cap <select id="cap"><option value="0">0 kW</option><option value="1000">1 kW</option><option value="2000" selected>2 kW</option></select></label>
+ <small>300 W reserve · 5 kW software cap</small>
+</section>
+<footer>Independent snapshots with the EV idle. The planner uses a 253 V envelope, a 19.5 A ceiling and a 6 A minimum.<br>
+Example limits only. This page cannot read or control a charger. Actual vehicle draw may differ.</footer>
+</main>
+<script>
+const samples = /*SAMPLES*/;
+const el = id => document.getElementById(id);
+const explanations = {
+  grid_and_solar_headroom: ['Grid and solar headroom','The target fits within the available power and current limits.'],
+  home_battery_capped: ['Battery limit applies','Home battery discharge limits the power available for charging.'],
+  house_load_limit: ['Home load limit reached','Home demand has reached the grid allowance after the reserve.'],
+  insufficient_grid_headroom: ['Charging paused','The available power cannot sustain the minimum charging current.']
+};
+function render() {
+  const hour = Number(el('clock').value);
+  const key = `${el('limit').value}:${el('cap').value}`;
+  const sample = samples[hour], plan = sample.plans[key];
+  const kw = watts => (watts / 1000).toFixed(2);
+  el('hour').value = `${String(hour).padStart(2,'0')}:00`;
+  el('clock').setAttribute('aria-valuetext', el('hour').value);
+  document.querySelectorAll('[data-hour]').forEach(b=>b.setAttribute('aria-pressed', Number(b.dataset.hour)===hour));
+  el('budget').textContent = kw(plan.power_w);
+  el('amps').textContent = plan.current_a.toFixed(2);
+  document.querySelector('.result').classList.toggle('paused', !plan.current_a);
+  [el('reason').textContent, el('detail').textContent] = explanations[plan.reason];
+  for (const id of ['house','pv','grid','battery']) el(id).textContent = kw(Math.abs(sample[id]))+' kW';
+  el('direction').textContent = sample.grid<0 ? 'Grid export' : 'Grid import';
+  const x = i => 36+i*24.3, y = v => 205-v*0.031;
+  const points = get => samples.map(d=>`${x(d.hour)},${y(get(d))}`).join(' ');
+  let chart = [0,2,4,6].map(k=>`<path d="M36 ${y(k*1000)}H596" stroke="#e2ece9"/><text x="6" y="${y(k*1000)+4}">${k}</text>`).join('');
+  chart += [0,4,8,12,16,20,23].map(h=>`<text x="${x(h)}" y="229" text-anchor="middle">${String(h).padStart(2,'0')}h</text>`).join('');
+  chart += `<polygon points="36,205 ${points(d=>d.plans[key].power_w)} 595,205" fill="#0aab8518"/>`;
+  for (const [get,color] of [[d=>d.house,'#6483be'],[d=>d.pv,'#df9210'],[d=>d.plans[key].power_w,'#078578']]) {
+    chart += `<polyline points="${points(get)}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  el('chart').innerHTML = chart + `<path d="M${x(hour)} 12V205" stroke="#155c55" stroke-dasharray="4 4"/><circle cx="${x(hour)}" cy="${y(plan.power_w)}" r="6" fill="#017766" stroke="white" stroke-width="2"/>`;
+}
+document.querySelectorAll('[data-hour]').forEach(b=>b.onclick=()=>{el('clock').value=b.dataset.hour;render()});
+document.querySelectorAll('input,select').forEach(input=>input.oninput=render);
+render();
+</script>
+</body>
+</html>
