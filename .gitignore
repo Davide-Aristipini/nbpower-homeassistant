@@ -10,3 +10,9 @@ docs/DEPLOYMENT_PRIVATE.md
 *.pcapng
 *.har
 *.apk
+*.pyc
+.pytest_cache/
+.env
+.env.*
+SHA256SUMS
+.storage/
